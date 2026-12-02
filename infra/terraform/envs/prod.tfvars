@@ -1,0 +1,9 @@
+environment              = "prod"
+location                 = "centralindia"
+istio_revision           = "asm-1-30" # VERIFY before use
+admin_group_object_ids   = ["00000000-0000-0000-0000-000000000000"]
+api_authorized_ip_ranges = ["203.0.113.0/24"] # your corporate/VPN egress CIDRs
+enable_internal_ingress  = true
+user_node_min            = 3
+user_node_max            = 12
+sku_tier                 = "Standard"

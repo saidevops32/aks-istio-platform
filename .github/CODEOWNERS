@@ -1,0 +1,5 @@
+# Platform team must approve mesh security/traffic policy changes
+/platform/            @saidevops32
+/apps/bookinfo/mesh/  @saidevops32 @saidevops32
+/infra/               @saidevops32
+/policy/              @saidevops32

@@ -1,0 +1,7 @@
+.terraform/
+*.tfstate*
+*.tfplan
+backend.tf
+*.auto.tfvars
+.env
+kubeconfig*

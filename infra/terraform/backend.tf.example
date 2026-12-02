@@ -1,0 +1,10 @@
+# Create the storage account once (see docs/02-step-by-step-runbook.md, step 2), then:
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "rg-tfstate"
+    storage_account_name = "sttfstateCHANGEME"
+    container_name       = "tfstate"
+    key                  = "aks-istio-dev.tfstate"
+    use_azuread_auth     = true
+  }
+}

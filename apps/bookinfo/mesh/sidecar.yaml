@@ -1,0 +1,13 @@
+# Limits xDS config pushed to each proxy (memory/CPU saver at scale) AND blocks
+# calls to anything not in the registry (egress allow-list pattern).
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata:
+  name: default
+spec:
+  egress:
+    - hosts:
+        - "./*"
+        - "aks-istio-system/*"
+  outboundTrafficPolicy:
+    mode: REGISTRY_ONLY

@@ -1,0 +1,50 @@
+name: ci-validate
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=infra/terraform fmt -check -recursive
+      - run: terraform -chdir=infra/terraform init -backend=false
+      - run: terraform -chdir=infra/terraform validate
+      - name: IaC security scan
+        uses: aquasecurity/trivy-action@master      # PIN to a release/commit SHA in real orgs
+        with: { scan-type: config, scan-ref: infra/terraform, severity: HIGH,CRITICAL, exit-code: "0" }
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
+          sudo mv kustomize /usr/local/bin/
+          curl -sL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+          curl -sL https://istio.io/downloadIstio | sh -
+          sudo mv istio-*/bin/istioctl /usr/local/bin/
+          curl -sL https://github.com/open-policy-agent/conftest/releases/latest/download/conftest_Linux_x86_64.tar.gz | tar xz
+          sudo mv conftest /usr/local/bin/
+      - name: Render
+        run: |
+          kustomize build apps/bookinfo/overlays/dev  > /tmp/dev.yaml
+          kustomize build apps/bookinfo/overlays/prod > /tmp/prod.yaml
+          kustomize build platform                    > /tmp/platform.yaml
+      - name: Schema validation (incl. Istio CRDs)
+        run: |
+          for f in /tmp/dev.yaml /tmp/prod.yaml /tmp/platform.yaml; do
+            kubeconform -strict -ignore-missing-schemas -summary \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' $f
+          done
+      - name: Policy as code
+        run: |
+          conftest test --policy policy/conftest /tmp/dev.yaml /tmp/prod.yaml
+      - name: istioctl analyze (offline)
+        run: istioctl analyze --use-kube=false /tmp/prod.yaml /tmp/platform.yaml || true

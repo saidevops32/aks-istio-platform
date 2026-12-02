@@ -1,0 +1,19 @@
+# Scrape Envoy sidecar metrics into Azure Managed Prometheus.
+# CRD group azmonitoring.coreos.com is provided by the ama-metrics addon.
+# Verify against current Microsoft docs ("Istio metrics with Azure Monitor managed Prometheus").
+apiVersion: azmonitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: istio-envoy-sidecars
+  namespace: kube-system
+spec:
+  namespaceSelector:
+    any: true
+  selector:
+    matchExpressions:
+      - key: security.istio.io/tlsMode
+        operator: Exists
+  podMetricsEndpoints:
+    - port: http-envoy-prom
+      path: /stats/prometheus
+      interval: 30s

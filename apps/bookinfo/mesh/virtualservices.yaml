@@ -1,0 +1,41 @@
+# North-south: public gateway (defined in platform/ingress) -> productpage
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: bookinfo
+spec:
+  hosts: ["*"]
+  gateways: ["aks-istio-ingress/public-gateway"]
+  http:
+    - match:
+        - uri: { exact: /productpage }
+        - uri: { prefix: /static }
+        - uri: { exact: /login }
+        - uri: { exact: /logout }
+        - uri: { prefix: /api/v1/products }
+      route:
+        - destination:
+            host: productpage
+            port: { number: 9080 }
+      timeout: 5s
+---
+# East-west: progressive delivery for reviews. Weights are patched per environment by overlays.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: reviews
+spec:
+  hosts: [reviews]
+  http:
+    - route:
+        - destination: { host: reviews, subset: v1 }
+          weight: 100
+        - destination: { host: reviews, subset: v2 }
+          weight: 0
+        - destination: { host: reviews, subset: v3 }
+          weight: 0
+      timeout: 3s
+      retries:
+        attempts: 2
+        perTryTimeout: 1s
+        retryOn: gateway-error,connect-failure,refused-stream,5xx

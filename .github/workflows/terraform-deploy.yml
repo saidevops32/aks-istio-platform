@@ -1,0 +1,40 @@
+name: terraform-deploy
+on:
+  workflow_dispatch:
+    inputs:
+      env: { description: "dev | prod", required: true, default: dev }
+      action: { description: "plan | apply", required: true, default: plan }
+permissions:
+  id-token: write      # OIDC to Azure, no stored secrets
+  contents: read
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}      # add required reviewers on 'prod' environment
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Backend config
+        run: |
+          cat > infra/terraform/backend.tf <<EOT
+          terraform {
+            backend "azurerm" {
+              resource_group_name  = "${{ vars.TFSTATE_RG }}"
+              storage_account_name = "${{ vars.TFSTATE_SA }}"
+              container_name       = "tfstate"
+              key                  = "aks-istio-${{ inputs.env }}.tfstate"
+              use_azuread_auth     = true
+              use_oidc             = true
+            }
+          }
+          EOT
+      - run: terraform -chdir=infra/terraform init
+      - run: terraform -chdir=infra/terraform plan -var-file=envs/${{ inputs.env }}.tfvars -out=tfplan
+      - if: inputs.action == 'apply'
+        run: terraform -chdir=infra/terraform apply tfplan

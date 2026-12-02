@@ -1,0 +1,67 @@
+# Zero-trust: deny everything, then allow only the exact call graph:
+# gateway -> productpage -> {details, reviews} ; reviews -> ratings
+# NOTE: verify gateway SA names with: kubectl get sa -n aks-istio-ingress
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: deny-all
+spec: {}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: productpage-from-gateway
+spec:
+  selector:
+    matchLabels: { app: productpage }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/aks-istio-ingress/sa/aks-istio-ingressgateway-external
+              - cluster.local/ns/aks-istio-ingress/sa/aks-istio-ingressgateway-internal
+      to:
+        - operation: { methods: ["GET"] }
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: details-from-productpage
+spec:
+  selector:
+    matchLabels: { app: details }
+  action: ALLOW
+  rules:
+    - from:
+        - source: { principals: ["cluster.local/ns/bookinfo/sa/bookinfo-productpage"] }
+      to:
+        - operation: { methods: ["GET"] }
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: reviews-from-productpage
+spec:
+  selector:
+    matchLabels: { app: reviews }
+  action: ALLOW
+  rules:
+    - from:
+        - source: { principals: ["cluster.local/ns/bookinfo/sa/bookinfo-productpage"] }
+      to:
+        - operation: { methods: ["GET"] }
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: ratings-from-reviews
+spec:
+  selector:
+    matchLabels: { app: ratings }
+  action: ALLOW
+  rules:
+    - from:
+        - source: { principals: ["cluster.local/ns/bookinfo/sa/bookinfo-reviews"] }
+      to:
+        - operation: { methods: ["GET", "POST"] }

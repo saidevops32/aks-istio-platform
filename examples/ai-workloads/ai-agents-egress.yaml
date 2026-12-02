@@ -1,0 +1,41 @@
+# AI-era pattern: AI agents / LLM-calling services get a deny-by-default egress posture.
+# Only the approved model endpoint is reachable. Adapt hostnames to your Azure OpenAI / AI Foundry resource.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-agents
+  labels: { istio.io/rev: asm-1-30 }
+---
+apiVersion: networking.istio.io/v1
+kind: Sidecar
+metadata: { name: default, namespace: ai-agents }
+spec:
+  egress:
+    - hosts: ["./*", "aks-istio-system/*", "ai-agents/*"]
+  outboundTrafficPolicy: { mode: REGISTRY_ONLY }
+---
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata: { name: azure-openai, namespace: ai-agents }
+spec:
+  hosts: ["YOUR-RESOURCE.openai.azure.com"]
+  location: MESH_EXTERNAL
+  resolution: DNS
+  ports:
+    - { number: 443, name: tls, protocol: TLS }
+---
+# Per-agent least privilege: only the 'orchestrator' SA may call the 'tools' service, GET/POST only.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: tools-from-orchestrator-only, namespace: ai-agents }
+spec:
+  selector:
+    matchLabels: { app: tools }
+  action: ALLOW
+  rules:
+    - from:
+        - source: { principals: ["cluster.local/ns/ai-agents/sa/orchestrator"] }
+      to:
+        - operation: { methods: ["GET", "POST"], paths: ["/v1/*"] }
+# NOTE: the AKS add-on has no egress gateway yet; if you need centralized egress with audit logs,
+# or Gateway API Inference Extension / ambient mode, use self-managed Istio (see docs/00).

@@ -1,0 +1,24 @@
+# End-user auth at the gateway with Microsoft Entra ID (OIDC). Replace TENANT_ID / APP_ID.
+apiVersion: security.istio.io/v1
+kind: RequestAuthentication
+metadata: { name: entra-jwt, namespace: aks-istio-ingress }
+spec:
+  selector:
+    matchLabels: { istio: aks-istio-ingressgateway-external }
+  jwtRules:
+    - issuer: https://login.microsoftonline.com/TENANT_ID/v2.0
+      jwksUri: https://login.microsoftonline.com/TENANT_ID/discovery/v2.0/keys
+      audiences: [APP_ID]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: require-jwt, namespace: aks-istio-ingress }
+spec:
+  selector:
+    matchLabels: { istio: aks-istio-ingressgateway-external }
+  action: DENY
+  rules:
+    - from:
+        - source: { notRequestPrincipals: ["*"] }
+      to:
+        - operation: { paths: ["/api/*"] }

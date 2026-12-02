@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bookinfo
+  labels:
+    # The AKS add-on needs the REVISION label (not istio-injection=enabled).
+    istio.io/rev: asm-1-30          # must equal infra istio_revision
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted

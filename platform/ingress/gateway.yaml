@@ -1,0 +1,19 @@
+# External ingress gateway pods are created by the add-on in aks-istio-ingress
+# (label istio=aks-istio-ingressgateway-external). We only define the Gateway CR.
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: public-gateway
+  namespace: aks-istio-ingress
+spec:
+  selector:
+    istio: aks-istio-ingressgateway-external
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"        # Prod: replace with real hostnames
+      # Prod: add a 443 server with tls.mode SIMPLE + credentialName (cert from Key Vault CSI)
+      # and make port 80 redirect using tls.httpsRedirect: true

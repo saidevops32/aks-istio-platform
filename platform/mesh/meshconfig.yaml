@@ -1,0 +1,14 @@
+# The add-on reads mesh settings from a ConfigMap named istio-shared-configmap-<revision>
+# in aks-istio-system. Only a SUBSET of MeshConfig is allowed by the add-on.
+# IMPORTANT: the name MUST match the infra revision (asm-1-30). During a canary upgrade,
+# keep BOTH revisions' ConfigMaps until the old revision is removed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: istio-shared-configmap-asm-1-30
+  namespace: aks-istio-system
+data:
+  mesh: |-
+    accessLogFile: /dev/stdout
+    defaultConfig:
+      holdApplicationUntilProxyStarts: true

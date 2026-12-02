@@ -1,0 +1,9 @@
+# Mesh-wide STRICT mTLS. Root namespace for the AKS add-on is aks-istio-system.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: aks-istio-system
+spec:
+  mtls:
+    mode: STRICT
